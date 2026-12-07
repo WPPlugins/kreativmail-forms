@@ -4,7 +4,7 @@ Tags: newsletter, email marketing, elementor, divi, subscribe
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.1.1
+Stable tag: 1.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -74,6 +74,9 @@ On sites with a Hungarian locale the first word is the last name ("Kovács Anna"
 All of its settings, including the API token, are removed from the database.
 
 == Changelog ==
+
+= 1.2.0 =
+* Elementor: A/B test for the thank-you page. Set page A and page B in the Kreatív Mail section: submitters are split half and half (the same email address always gets the same page), and subscribers get the koszono-a or koszono-b tag.
 
 = 1.1.1 =
 * Translations are now delivered by translate.wordpress.org (no bundled language files).

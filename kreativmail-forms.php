@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Kreatív Mail Forms
  * Description: Adds subscribers from Elementor Pro and Divi forms to your Kreatív Mail list. Elementor: Form → Actions After Submit → Kreatív Mail. Divi: a checkbox field with the ID “hirlevel”.
- * Version: 1.1.1
+ * Version: 1.2.0
  * Author: Kreatívoldal
  * Author URI: https://kreativmail.hu/
  * License: GPLv2 or later
@@ -91,8 +91,18 @@ function kmforms_feliratkoztat( $lista, $email, $nev, $cimke, $forras ) {
 		if ( ! $id ) { // 2xx, de nincs azonosító: ne higgyük sikernek
 			throw new Exception( esc_html__( 'Unexpected response from Kreatív Mail.', 'kreativmail-forms' ) );
 		}
-		if ( '' !== trim( (string) $cimke ) ) {
-			kmforms_api( 'POST', 'subscribers/' . rawurlencode( (string) $id ) . '/add-tag', [ 'tag' => trim( $cimke ) ] );
+		$cimke_hiba = null;
+		foreach ( (array) $cimke as $c ) { // egy címke (szöveg) vagy több (tömb, pl. A/B-teszt); az egyik hibája ne vigye el a többit
+			if ( '' !== trim( (string) $c ) ) {
+				try {
+					kmforms_api( 'POST', 'subscribers/' . rawurlencode( (string) $id ) . '/add-tag', [ 'tag' => trim( (string) $c ) ] );
+				} catch ( Throwable $e ) {
+					$cimke_hiba = $e;
+				}
+			}
+		}
+		if ( $cimke_hiba ) {
+			throw $cimke_hiba;
 		}
 		delete_option( 'kmforms_hiba' ); // a beállításoldal csak a még fennálló hibát mutassa
 	} catch ( Throwable $e ) { // váratlan válaszalaknál a TypeError se döntse el a látogató beküldését
@@ -186,6 +196,14 @@ add_action( 'elementor_pro/forms/actions/register', function ( $registrar ) {
 	require_once __DIR__ . '/elementor-action.php';
 	$registrar->register( new KMForms_Elementor_Action() );
 } );
+
+// A/B köszönőoldal: az összes beküldés utáni művelet után írjuk a válaszba, így felülírja a Redirect műveletet.
+add_action( 'elementor_pro/forms/new_record', function ( $record, $ajax_handler ) {
+	if ( class_exists( 'KMForms_Elementor_Action', false ) && KMForms_Elementor_Action::$atiranyit ) {
+		$ajax_handler->add_response_data( 'redirect_url', KMForms_Elementor_Action::$atiranyit );
+		KMForms_Elementor_Action::$atiranyit = '';
+	}
+}, 99, 2 );
 
 // --- Divi (4.13.1+): a „hirlevel” jelölőnégyzet bepipálásakor ---
 

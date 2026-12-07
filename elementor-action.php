@@ -47,23 +47,60 @@ class KMForms_Elementor_Action extends Action_Base {
 			'type'        => Controls_Manager::TEXT,
 			'description' => __( 'Optional. You can start an automation on this tag.', 'kreativmail-forms' ),
 		] );
+		$widget->add_control( 'kreativmail_koszono_a', [
+			'label'       => __( 'Thank-you page A (A/B test)', 'kreativmail-forms' ),
+			'type'        => Controls_Manager::TEXT,
+			'label_block' => true,
+			'placeholder' => 'https://',
+			'separator'   => 'before',
+		] );
+		$widget->add_control( 'kreativmail_koszono_b', [
+			'label'       => __( 'Thank-you page B (A/B test)', 'kreativmail-forms' ),
+			'type'        => Controls_Manager::TEXT,
+			'label_block' => true,
+			'placeholder' => 'https://',
+			'description' => __( 'Fill in both to run an A/B test: submitters are sent to page A or B at random, half and half (the same email address always gets the same page), and subscribers get the koszono-a or koszono-b tag. This replaces the Redirect action’s address. Leave B empty to switch the test off.', 'kreativmail-forms' ),
+		] );
 		$widget->end_controls_section();
 	}
 
 	public function run( $record, $ajax_handler ) {
 		$b     = $record->get( 'form_settings' );
 		$mezok = $record->get( 'fields' );
-		$hj    = trim( $b['kreativmail_hozzajarulas'] ?? '' );
+		$email = $mezok[ trim( $b['kreativmail_email'] ?? 'email' ) ]['value'] ?? '';
+		$cimke = [ $b['kreativmail_cimke'] ?? '' ];
+
+		// A/B köszönőoldal: csak ha mindkét cím érvényes. A változat az e-mail címből jön, így ugyanaz a látogató mindig ugyanazt kapja.
+		$oldal = [ 'a' => self::cim( $b['kreativmail_koszono_a'] ?? '' ), 'b' => self::cim( $b['kreativmail_koszono_b'] ?? '' ) ];
+		if ( $oldal['a'] && $oldal['b'] ) {
+			$valt            = crc32( strtolower( trim( (string) $email ) ) ) % 2 ? 'b' : 'a';
+			$cimke[]         = 'koszono-' . $valt;
+			self::$atiranyit = $oldal[ $valt ]; // a new_record horog teszi a válaszba, így a Redirect művelet sorrendjétől függetlenül ez nyer
+		}
+
+		$hj = trim( $b['kreativmail_hozzajarulas'] ?? '' );
 		if ( '' !== $hj && empty( $mezok[ $hj ]['raw_value'] ) ) {
-			return;
+			return; // nem iratkozott fel, de az A/B átirányítás attól még megy
 		}
 		kmforms_feliratkoztat(
 			$b['kreativmail_lista'] ?? '',
-			$mezok[ trim( $b['kreativmail_email'] ?? 'email' ) ]['value'] ?? '',
+			$email,
 			$mezok[ trim( $b['kreativmail_nev'] ?? 'name' ) ]['value'] ?? '',
-			$b['kreativmail_cimke'] ?? '',
+			$cimke,
 			'Elementor: ' . ( $b['form_name'] ?? '' )
 		);
+	}
+
+	/** Az A/B-változat címe az aktuális beküldéshez; a new_record horog használat után üríti. */
+	public static $atiranyit = '';
+
+	/** Köszönőoldal-cím: http(s) hoszttal, vagy a webhelyen belüli útvonal (/koszonom/). Minden más: '' (nincs teszt). */
+	private static function cim( $u ) {
+		$u = esc_url_raw( trim( (string) $u ) );
+		if ( 0 === strpos( $u, '/' ) && 0 !== strpos( $u, '//' ) ) {
+			return $u;
+		}
+		return in_array( wp_parse_url( $u, PHP_URL_SCHEME ), [ 'http', 'https' ], true ) && wp_parse_url( $u, PHP_URL_HOST ) ? $u : '';
 	}
 
 	public function on_export( $element ) {
